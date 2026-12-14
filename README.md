@@ -1,4 +1,4 @@
-PASTE-YOUR-EXACT-RECEIPT-HERE
+DGP1.eyJ2IjoxLCJyIjoiMjMzMDgxIiwibiI6IlByaXRpIEJhbGtyaXNobmEgU29sYW5raSIsInMiOjE3OTcyMjczNjgxNzUsImEiOnt9LCJ0Ijp7fSwiY3IiOjM5MDY3ODIsImciOjkzNjY3MzZ9.17uwhjz
 
 # Night Shift Handover — Mobile Network Telemetry Pipeline & Console
 
