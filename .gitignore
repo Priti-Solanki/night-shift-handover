@@ -1,0 +1,4 @@
+*.csv
+*.pkl.gz
+__pycache__/
+.DS_Store

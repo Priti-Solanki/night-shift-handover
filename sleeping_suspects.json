@@ -1,0 +1,62 @@
+[
+  {
+    "cell_id": "MH7892-3",
+    "site_id": "MH7892",
+    "start": "2026-12-08T06:45:00+00:00",
+    "end": "2026-12-08T08:00:00+00:00",
+    "slots": 16,
+    "day2_avg_bytes": 0.0,
+    "day1_baseline_avg_bytes": 232011860.0625,
+    "day2_calls_total": 0
+  },
+  {
+    "cell_id": "MH7892-3",
+    "site_id": "MH7892",
+    "start": "2026-12-08T08:10:00+00:00",
+    "end": "2026-12-08T11:35:00+00:00",
+    "slots": 42,
+    "day2_avg_bytes": 0.0,
+    "day1_baseline_avg_bytes": 232311797.23809522,
+    "day2_calls_total": 0
+  },
+  {
+    "cell_id": "MH1943-1",
+    "site_id": "MH1943",
+    "start": "2026-12-08T03:35:00+00:00",
+    "end": "2026-12-08T08:20:00+00:00",
+    "slots": 58,
+    "day2_avg_bytes": 0.0,
+    "day1_baseline_avg_bytes": 162952438.4827586,
+    "day2_calls_total": 0
+  },
+  {
+    "cell_id": "MH1346-1",
+    "site_id": "MH1346",
+    "start": "2026-12-08T11:20:00+00:00",
+    "end": "2026-12-08T16:00:00+00:00",
+    "slots": 57,
+    "day2_avg_bytes": 0.0,
+    "day1_baseline_avg_bytes": 307243401.2631579,
+    "day2_calls_total": 0
+  },
+  {
+    "cell_id": "MH2689-3",
+    "site_id": "MH2689",
+    "start": "2026-12-08T08:15:00+00:00",
+    "end": "2026-12-08T11:20:00+00:00",
+    "slots": 38,
+    "day2_avg_bytes": 0.0,
+    "day1_baseline_avg_bytes": 497163523.92105263,
+    "day2_calls_total": 0
+  },
+  {
+    "cell_id": "MH1936-3",
+    "site_id": "MH1936",
+    "start": "2026-12-08T05:35:00+00:00",
+    "end": "2026-12-08T08:20:00+00:00",
+    "slots": 34,
+    "day2_avg_bytes": 0.0,
+    "day1_baseline_avg_bytes": 254692265.38235295,
+    "day2_calls_total": 0
+  }
+]

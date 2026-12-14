@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NOC Night Shift Handover Console</title>
+<style>
+  :root {
+    --bg: #0f172a; --card: #1e293b; --border: #334155;
+    --text: #f8fafc; --muted: #94a3b8;
+    --green: #22c55e; --red: #ef4444; --amber: #f59e0b; --grey: #64748b; --dark: #020617;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 18px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .kpi .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .kpi .val { font-size: 22px; font-weight: 700; margin-top: 6px; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+  .tab { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .tab.active { background: #3b82f6; border-color: #3b82f6; }
+  .panel { display: none; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .panel.active { display: block; }
+  .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+  select, input { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 6px 10px; border-radius: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  .badge { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .badge.unplanned { background: rgba(239,68,68,0.2); color: #fca5a5; }
+  .badge.planned { background: rgba(34,197,94,0.2); color: #86efac; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-bottom: 10px; flex-wrap: wrap; }
+  .dot { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 5px; vertical-align: middle; }
+  #mapWrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; position: relative; }
+  #tooltip { position: fixed; pointer-events: none; background: #020617; border: 1px solid #475569; padding: 8px 10px; border-radius: 6px; font-size: 12px; display: none; z-index: 99; }
+</style>
+</head>
+<body>
+  <h1>Night Shift Handover Console</h1>
+  <div class="sub" id="subtitle">480 Cells · 48 Hours (2026-12-07 00:00 UTC – 2026-12-09 00:00 UTC)</div>
+
+  <div class="kpis" id="kpiCards"></div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('incidents', this)">1. Incidents</button>
+    <button class="tab" onclick="showTab('map', this)">2. 480-Cell Timeline Map</button>
+    <button class="tab" onclick="showTab('sleeping', this)">3. Sleeping Cells & Evidence</button>
+  </div>
+
+  <div id="incidents" class="panel active">
+    <div class="controls">
+      <label>Filter:
+        <select id="incFilter" onchange="renderIncidents()">
+          <option value="all">All Incidents</option>
+          <option value="unplanned" selected>Unplanned Only</option>
+          <option value="planned">Planned Maintenance Only</option>
+        </select>
+      </label>
+      <input id="incSearch" type="text" placeholder="Search site or cell..." oninput="renderIncidents()" />
+    </div>
+    <table>
+      <thead>
+        <tr><th>Site ID</th><th>Affected Cells</th><th>Start (UTC)</th><th>End (UTC)</th><th>Duration</th><th>Type</th><th>Maintenance Ticket</th></tr>
+      </thead>
+      <tbody id="incBody"></tbody>
+    </table>
+  </div>
+
+  <div id="map" class="panel">
+    <div class="controls">
+      <label>Show Cells:
+        <select id="cellFilter" onchange="renderMap()">
+          <option value="all">All 480 Cells</option>
+          <option value="incident">Cells with Outages (Down)</option>
+          <option value="sleeping">Sleeping Cells</option>
+          <option value="decomm">Decommissioned Cells</option>
+        </select>
+      </label>
+      <label>Vendor:
+        <select id="vendorFilter" onchange="renderMap()">
+          <option value="all">All Vendors</option>
+          <option value="ALPHA">ALPHA</option>
+          <option value="BRAVO">BRAVO</option>
+          <option value="CHARLIE">CHARLIE</option>
+        </select>
+      </label>
+      <span id="mapCount" style="color:var(--muted);font-size:13px;"></span>
+    </div>
+    <div class="legend">
+      <span><i class="dot" style="background:#22c55e"></i>Up (Available)</span>
+      <span><i class="dot" style="background:#ef4444"></i>Down (avail_sec = 0)</span>
+      <span><i class="dot" style="background:#f59e0b"></i>Sleeping (Available, Zero Traffic)</span>
+      <span><i class="dot" style="background:#64748b"></i>Absent (Missing Row)</span>
+      <span><i class="dot" style="background:#020617;border:1px solid #475569"></i>Decommissioned</span>
+    </div>
+    <div id="mapWrap"><canvas id="heatmap"></canvas></div>
+  </div>
+
+  <div id="sleeping" class="panel">
+    <p style="color:var(--muted);font-size:13px;margin-top:0;">
+      Cells reporting <code>avail_sec = 300</code> on Day 2 with near-zero downlink traffic during time-of-day windows that carried >5 MB/interval on Day 1.
+    </p>
+    <table>
+      <thead>
+        <tr><th>Cell ID</th><th>Site ID</th><th>Window Start (UTC)</th><th>Window End (UTC)</th><th>Intervals</th><th>Day 1 Baseline Avg</th><th>Day 2 Avg</th><th>Day 2 Call Attempts</th></tr>
+      </thead>
+      <tbody id="sleepBody"></tbody>
+    </table>
+  </div>
+
+  <div id="tooltip"></div>
+
+<script src="dashboard_data.js"></script>
+<script>
+const D = window.DASHBOARD_DATA;
+if (!D) {
+  document.body.innerHTML = '<h2>Missing dashboard_data.js</h2><p>Run <code>python stream_pipeline.py</code> first, then refresh this page.</p>';
+} else {
+  const s = D.summary;
+  document.getElementById('subtitle').textContent +=
+    ` · Mode: ${s.mode.toUpperCase()} (Incident threshold: ≥${s.min_down_intervals} consecutive down intervals)`;
+
+  const cards = [
+    ['A1 · Clean Readings', s.A1_clean_readings.toLocaleString()],
+    ['A2 · Total Traffic', s.A2_total_traffic_gb.toFixed(2) + ' GB'],
+    ['A3 · Unplanned Incidents', s.A3_unplanned_incidents],
+    ['A4 · Mean PRB Util', s.A4_mean_prb_pct.toFixed(2) + ' %'],
+    ['A5 · Sleeping Cells', s.A5_sleeping_cells || 'None'],
+  ];
+  if (s.A6_total_traffic_after_change_gb !== undefined) {
+    cards.push(['A6 · Traffic (After CR)', s.A6_total_traffic_after_change_gb.toFixed(2) + ' GB']);
+    cards.push(['A7 · Unplanned (After CR)', s.A7_unplanned_incidents_after_change]);
+  }
+  document.getElementById('kpiCards').innerHTML = cards.map(
+    ([label, val]) => `<div class="kpi"><div class="label">${label}</div><div class="val">${val}</div></div>`
+  ).join('');
+
+  function showTab(id, btn) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    btn.classList.add('active');
+    if (id === 'map') renderMap();
+  }
+
+  function renderIncidents() {
+    const f = document.getElementById('incFilter').value;
+    const q = document.getElementById('incSearch').value.trim().toUpperCase();
+    const rows = D.incidents.filter(i => {
+      if (f === 'unplanned' && i.planned) return false;
+      if (f === 'planned' && !i.planned) return false;
+      if (q && !i.site_id.includes(q) && !i.cells.join(',').includes(q)) return false;
+      return true;
+    });
+    document.getElementById('incBody').innerHTML = rows.map(i => `
+      <tr>
+        <td><strong>${i.site_id}</strong></td>
+        <td>${i.cells.join(', ')}</td>
+        <td>${i.start.replace('T', ' ').replace('+00:00', 'Z')}</td>
+        <td>${i.end.replace('T', ' ').replace('+00:00', 'Z')}</td>
+        <td>${i.duration_min} min</td>
+        <td><span class="badge ${i.planned ? 'planned' : 'unplanned'}">${i.planned ? 'PLANNED' : 'UNPLANNED'}</span></td>
+        <td>${i.maintenance_ticket || '—'}</td>
+      </tr>
+    `).join('');
+  }
+
+  document.getElementById('sleepBody').innerHTML = D.sleeping.map(r => `
+    <tr>
+      <td><strong>${r.cell_id}</strong></td>
+      <td>${r.site_id}</td>
+      <td>${r.start.replace('T', ' ').replace('+00:00', 'Z')}</td>
+      <td>${r.end.replace('T', ' ').replace('+00:00', 'Z')}</td>
+      <td>${r.slots} (${r.slots * 5} min)</td>
+      <td>${(r.day1_baseline_avg_bytes / 1e6).toFixed(1)} MB</td>
+      <td>${(r.day2_avg_bytes / 1e6).toFixed(2)} MB</td>
+      <td>${r.day2_calls_total}</td>
+    </tr>
+  `).join('');
+
+  const COLORS = ['#22c55e', '#ef4444', '#64748b', '#020617', '#f59e0b'];
+  const STATUS_NAMES = ['Up (Available)', 'Down (avail_sec=0)', 'Absent (Missing)', 'Decommissioned', 'Sleeping Cell'];
+  let filteredIndices = [];
+
+  function renderMap() {
+    const cf = document.getElementById('cellFilter').value;
+    const vf = document.getElementById('vendorFilter').value;
+    filteredIndices = [];
+    D.cells.forEach((c, idx) => {
+      if (vf !== 'all' && c.vendor !== vf) return;
+      const row = D.grid_codes[idx];
+      if (cf === 'incident' && !row.includes(1)) return;
+      if (cf === 'sleeping' && !row.includes(4)) return;
+      if (cf === 'decomm' && c.status !== 'decommissioned') return;
+      filteredIndices.push(idx);
+    });
+    document.getElementById('mapCount').textContent = `Showing ${filteredIndices.length} cells × ${D.n_slots} intervals`;
+
+    const canvas = document.getElementById('heatmap');
+    const colW = 2;
+    const rowH = filteredIndices.length <= 40 ? 12 : 3;
+    canvas.width = D.n_slots * colW;
+    canvas.height = Math.max(120, filteredIndices.length * rowH);
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    filteredIndices.forEach((cellIdx, rPos) => {
+      const codes = D.grid_codes[cellIdx];
+      for (let sIdx = 0; sIdx < D.n_slots; sIdx++) {
+        ctx.fillStyle = COLORS[codes[sIdx]];
+        ctx.fillRect(sIdx * colW, rPos * rowH, colW, rowH);
+      }
+    });
+    canvas.dataset.colW = colW;
+    canvas.dataset.rowH = rowH;
+  }
+
+  const canvas = document.getElementById('heatmap');
+  const tip = document.getElementById('tooltip');
+  const startMs = Date.parse(D.grid_start);
+  canvas.addEventListener('mousemove', e => {
+    const rect = canvas.getBoundingClientRect();
+    const colW = Number(canvas.dataset.colW || 2);
+    const rowH = Number(canvas.dataset.rowH || 3);
+    const sIdx = Math.floor((e.clientX - rect.left) / colW);
+    const rPos = Math.floor((e.clientY - rect.top) / rowH);
+    if (rPos < 0 || rPos >= filteredIndices.length || sIdx < 0 || sIdx >= D.n_slots) {
+      tip.style.display = 'none';
+      return;
+    }
+    const cellIdx = filteredIndices[rPos];
+    const c = D.cells[cellIdx];
+    const code = D.grid_codes[cellIdx][sIdx];
+    const ts = new Date(startMs + sIdx * 300000).toISOString().replace('.000Z', 'Z');
+    tip.style.display = 'block';
+    tip.style.left = (e.clientX + 12) + 'px';
+    tip.style.top = (e.clientY + 12) + 'px';
+    tip.innerHTML = `<strong>${c.cell_id}</strong> (${c.vendor}, ${c.cluster})<br>${ts}<br>Status: <strong>${STATUS_NAMES[code]}</strong>`;
+  });
+  canvas.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+
+  renderIncidents();
+}
+</script>
+</body>
+</html>

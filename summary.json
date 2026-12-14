@@ -1,0 +1,13 @@
+{
+  "mode": "change_request",
+  "min_down_intervals": 3,
+  "A1_clean_readings": 273256,
+  "A2_total_traffic_gb": 60609.62,
+  "A3_unplanned_incidents": 14,
+  "A4_mean_prb_pct": 41.97,
+  "A5_sleeping_cells": "MH1346-1, MH1936-3, MH1943-1, MH2689-3, MH7892-3",
+  "total_incidents": 21,
+  "planned_incidents": 7,
+  "A6_total_traffic_after_change_gb": 60609.62,
+  "A7_unplanned_incidents_after_change": 14
+}
